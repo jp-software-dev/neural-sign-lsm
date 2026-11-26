@@ -17,6 +17,33 @@ A Computer Vision and Deep Learning engine developed in Python. It maps the 21 j
 * **Voice Assistant Integration:** An offline Text-to-Speech engine (pyttsx3) running on a background thread, so speech never blocks the video loop.
 * **Fail-Safe Architecture:** Centralized error logging and a modular codebase that cleanly separates the AI engine from the user interface.
 
+## 🔬 How It Works
+
+```
+Webcam frame ─► MediaPipe Hand Landmarker ─► 21 hand joints (x, y, z)
+            ─► Normalization (wrist origin + hand span scale)
+            ─► Dense neural network ─► Letter + confidence
+            ─► Stability check (held for several frames) ─► Text on screen + voice
+```
+
+1. **Tracking:** MediaPipe detects the hand and returns 21 landmarks per frame, smoothed with an adaptive EMA filter to reduce jitter.
+2. **Feature engineering:** the 63 coordinates are moved to the wrist as origin and divided by the hand span, so the model learns the *shape* of the sign, not where or how big it appears on screen. The same function (`src/ai_engine/features.py`) is used for training and inference.
+3. **Classification:** a dense network (256 → 128 → 64 units with Batch Normalization, Dropout and L2 regularization, softmax over 26 classes) predicts the letter.
+4. **Confirmation:** the letter is accepted only when it stays above **85% confidence for 5 consecutive frames** (`AI_CONFIDENCE_THRESHOLD` and `STABLE_FRAMES_REQUIRED` in `src/config/settings.py`), then it is shown and spoken.
+
+## 📊 Model Performance
+
+The model is validated on the **most recent recording session of each letter**, data it never saw during training, which gives a realistic estimate of how it performs on new captures.
+
+| Metric | Value |
+| --- | --- |
+| Validation samples | 12,384 (unseen recording sessions) |
+| Validation accuracy | **99.37%** |
+| Macro F1-score | 0.99 |
+| Classes | 26 (A–Z) |
+
+Most letters reach a perfect score. The few remaining errors come from visually similar hand shapes, mainly **J ↔ I**, **K ↔ N** and **V ↔ K**. The full per-letter report and confusion matrix are in [`models/training_report_static.txt`](models/training_report_static.txt).
+
 ## 🛠 Technologies Used
 
 * **Core Language:** Python 3.12
