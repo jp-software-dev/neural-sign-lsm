@@ -9,7 +9,7 @@ __pycache__/
 *.pyo
 *.pyd
 
-# Archivos de logs de nuestro modulo utils
+# Archivos de registro del módulo utils
 logs/*.log
 
 # Datos generados
@@ -24,7 +24,7 @@ data/high_scores.json
 models/backup/
 models/error_analysis/
 
-# Configuracion de Visual Studio Code
+# Configuración de Visual Studio Code
 .vscode/
 
 # Archivos temporales del sistema (Mac/Windows)
