@@ -7,6 +7,7 @@ import sys
 import os
 import pickle
 import time
+import unicodedata
 from collections import deque
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -28,6 +29,17 @@ STREAK_COLOR = (0, 255, 255)
 WORD_COLOR = (255, 255, 255)
 PROGRESS_COLOR = (180, 255, 180)
 
+def to_screen_text(text):
+    # Las fuentes de OpenCV solo dibujan ASCII: quita signos de apertura y acentos.
+    text = text.replace("×", "x").replace("¿", "").replace("¡", "")
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+
+def fit_factor(lines, scales, panel_w, panel_h, top, spacing, margin):
+    # Factor de reducción (máximo 1.0) para que todas las líneas quepan dentro del panel.
+    needed_h = top + (len(lines) - 1) * spacing + 15
+    widest = max(cv2.getTextSize(line, FONT, scale, 2)[0][0] for line, scale in zip(lines, scales))
+    return min(1.0, panel_h / needed_h, (panel_w - 2 * margin) / widest)
+
 def draw_hud(frame, status_text, color, game, debug_info=None):
     # Dibuja el HUD principal con el estado actual y la información del juego.
     h, w = frame.shape[:2]
@@ -38,7 +50,11 @@ def draw_hud(frame, status_text, color, game, debug_info=None):
     overlay_roi = np.full(hud_roi.shape, HUD_BG_COLOR, dtype=np.uint8)
     cv2.addWeighted(hud_roi, 0.4, overlay_roi, 0.6, 0, hud_roi)
     
-    cv2.putText(frame, status_text, (15, 30), FONT, 0.8, color, 2, cv2.LINE_AA)
+    status_text = to_screen_text(status_text)
+    status_width = cv2.getTextSize(status_text, FONT, 0.8, 2)[0][0]
+    max_width = w - (140 if debug_info else 30)
+    status_scale = 0.8 * min(1.0, max_width / max(status_width, 1))
+    cv2.putText(frame, status_text, (15, 30), FONT, status_scale, color, 2, cv2.LINE_AA)
 
     # Dibuja información de depuración, como el alpha dinámico
     if debug_info:
@@ -98,13 +114,12 @@ def draw_summary(frame, game, high_scores):
 
     lines.extend(["", "Presiona una tecla para continuar..."])
 
+    scales = [0.85 if i == 0 else 0.7 if "MEJORES PUNTAJES" in line else 0.65 for i, line in enumerate(lines)]
+    fit = fit_factor(lines, scales, x_end - x_start, y_end - y_start, 60, 40, 30)
     for i, line in enumerate(lines):
-        y = y_start + 60 + i * 40
+        y = y_start + int((60 + i * 40) * fit)
         color = WORD_COLOR if i == 0 else (220, 220, 220)
-        scale = 0.85 if i == 0 else 0.65
-        if "MEJORES PUNTAJES" in line:
-            scale = 0.7
-        cv2.putText(frame, line, (x_start + 30, y), FONT, scale, color, 2 if i == 0 else 1, cv2.LINE_AA)
+        cv2.putText(frame, line, (x_start + 30, y), FONT, scales[i] * fit, color, 2 if i == 0 else 1, cv2.LINE_AA)
 
 def draw_high_scores_screen(frame, high_scores):
     # Dibuja la pantalla que muestra los mejores puntajes guardados.
@@ -128,10 +143,12 @@ def draw_high_scores_screen(frame, high_scores):
 
     lines.extend(["", "", "Presiona 'B' para Borrar | Otra tecla para volver"])
 
+    scales = [1.0 if i == 0 else 0.7 for i in range(len(lines))]
+    fit = fit_factor(lines, scales, x_end - x_start, y_end - y_start, 60, 45, 10)
     for i, line in enumerate(lines):
-        y = y_start + 60 + i * 45
+        y = y_start + int((60 + i * 45) * fit)
         color = STREAK_COLOR if i == 0 else (220, 220, 220)
-        scale = 1.0 if i == 0 else 0.7
+        scale = scales[i] * fit
         text_size = cv2.getTextSize(line, FONT, scale, 2)[0]
         cv2.putText(frame, line, (x_start + (x_end - x_start - text_size[0]) // 2, y), FONT, scale, color, 2 if i == 0 else 1, cv2.LINE_AA)
 
@@ -152,10 +169,12 @@ def draw_difficulty_menu(frame):
         "SELECCIONA LA DIFICULTAD", "1: Facil", "2: Medio", "3: Dificil",
         "4: Aleatorio", "", "5: Volver"
     ]
+    scales = [0.8 if i == 0 else 0.7 for i in range(len(lines))]
+    fit = fit_factor(lines, scales, x_end - x_start, y_end - y_start, 60, 45, 10)
     for i, line in enumerate(lines):
-        y = y_start + 60 + i * 45
+        y = y_start + int((60 + i * 45) * fit)
         color = WORD_COLOR if i == 0 else (220, 220, 220)
-        scale = 0.8 if i == 0 else 0.7
+        scale = scales[i] * fit
         text_size = cv2.getTextSize(line, FONT, scale, 2)[0]
         cv2.putText(frame, line, (x_start + (x_end - x_start - text_size[0]) // 2, y), FONT, scale, color, 2 if i == 0 else 1, cv2.LINE_AA)
 
@@ -200,10 +219,13 @@ def draw_delete_confirmation_screen(frame):
         "Presiona 'S' para confirmar",
         "Presiona otra tecla para cancelar"
     ]
+    lines = [to_screen_text(line) for line in lines]
+    scales = [1.0 if i == 0 else 0.7 for i in range(len(lines))]
+    fit = fit_factor(lines, scales, x_end - x_start, y_end - y_start, 60, 45, 10)
     for i, line in enumerate(lines):
-        y = y_start + 60 + i * 45
+        y = y_start + int((60 + i * 45) * fit)
         color = COLOR_DANGER if i == 0 else (220, 220, 220)
-        scale = 1.0 if i == 0 else 0.7
+        scale = scales[i] * fit
         text_size = cv2.getTextSize(line, FONT, scale, 2)[0]
         cv2.putText(frame, line, (x_start + (x_end - x_start - text_size[0]) // 2, y), FONT, scale, color, 2 if i == 0 else 1, cv2.LINE_AA)
 
@@ -335,6 +357,10 @@ def main():
     
     game = None
     cap = cv2.VideoCapture(0)
+    if not cap.isOpened():
+        print("[ERROR] No se pudo abrir la cámara. Revisa que esté conectada y que otra aplicación no la esté usando.")
+        cap.release()
+        return
     window_name = "NeuralSign-LSM - Traductor de Lengua de Senas Mexicana"
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
     cv2.resizeWindow(window_name, 1024, 768)
@@ -362,6 +388,7 @@ def main():
         timestamp_ms = int(time.time() * 1000)
         success, frame = cap.read()
         if not success:
+            print("[ERROR] Se perdió la señal de la cámara.")
             break
         frame = cv2.flip(frame, 1)
 
