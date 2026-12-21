@@ -68,7 +68,7 @@ class HandTracker:
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
         self.detector.detect_async(mp_image, timestamp_ms)
 
-    # Landmarks
+    # Puntos de referencia (landmarks)
     def get_landmarks(self, smooth=True):
         # Extrae las coordenadas de los landmarks de la mano detectada.
         # Aplica un filtro de suavizado (Media Móvil Exponencial) si está activado.
@@ -139,7 +139,7 @@ class HandTracker:
         return self.last_dynamic_alpha
 
     def get_hand_confidence(self):
-        # Retorna la puntuación de confianza de que una mano está presente.
+        # Devuelve la puntuación de confianza de que una mano está presente.
         with self.lock:
             target_results = self.latest_results
         if not target_results or not target_results.handedness:

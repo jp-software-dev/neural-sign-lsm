@@ -134,7 +134,7 @@ class SignLanguageTrainer:
 
     def load_data(self):
         # Carga los datos según el modo de entrenamiento (estático o secuencial).
-        # Devuelve features normalizadas, etiquetas codificadas y grupos de captura.
+        # Devuelve características normalizadas, etiquetas codificadas y grupos de captura.
         if self.mode == 'static':
             return self._load_static_data()
         return self._load_sequence_data()
@@ -253,7 +253,7 @@ class SignLanguageTrainer:
         return np.vstack((X, X_aug)), np.concatenate((y, y))
 
     def _fit(self, X_train, y_train, X_val=None, y_val=None, epochs=120):
-        # Entrena un modelo nuevo; con datos de validación usa early stopping.
+        # Entrena un modelo nuevo; con datos de validación usa parada temprana (early stopping).
         if self.mode == 'static':
             X_train, y_train = self._augment_data(X_train, y_train)
             self.build_model(input_shape=X_train.shape[1])

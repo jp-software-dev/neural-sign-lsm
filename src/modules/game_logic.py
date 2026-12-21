@@ -82,7 +82,7 @@ class BaseGame:
 
     @property
     def progress_display(self) -> str:
-        # Devuelve un string que representa el progreso en la palabra actual.
+        # Devuelve una cadena que representa el progreso en la palabra actual.
         return self._build_progress_display()
 
     @property
@@ -109,7 +109,7 @@ class BaseGame:
         return False
 
     def _build_progress_display(self) -> str:
-        # Genera el string visual del progreso (ej: [H] O L A).
+        # Genera la cadena visual del progreso (ej: H [O] _ _).
         chars = []
         for i, ch in enumerate(self.target_word):
             if i < self._letter_index:
