@@ -3,8 +3,16 @@
 import pyttsx3
 import threading
 import queue
+import re
 import time
 from src.utils import app_logger
+
+def is_spanish_voice(name, voice_id):
+    # Reconoce voces en español por su nombre o por un código de idioma como "es-MX" o "ES-ES".
+    name, voice_id = name.lower(), voice_id.lower()
+    if any(word in name for word in ("spanish", "español", "mexico", "méxico")):
+        return True
+    return re.search(r"(?<![a-z])es[-_][a-z0-9]{2,3}(?![a-z])", voice_id) is not None
 
 class VoiceAssistant:
     # Gestiona la síntesis de voz (TTS) usando una cola y un hilo de trabajo.
@@ -22,7 +30,7 @@ class VoiceAssistant:
 
             voices = self.engine.getProperty('voices')
             for voice in voices:
-                if 'spanish' in voice.name.lower() or 'es' in voice.id.lower() or 'mexico' in voice.name.lower():
+                if is_spanish_voice(voice.name, voice.id):
                     self.engine.setProperty('voice', voice.id)
                     break
         except Exception as e:
