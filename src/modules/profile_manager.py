@@ -36,6 +36,8 @@ def delete_high_scores():
 
 def is_high_score(score: int, scores: list[dict]) -> bool:
     # Verifica si un puntaje es lo suficientemente alto para entrar en el Top 3.
+    if score <= 0:
+        return False
     return len(scores) < MAX_SCORES or score > scores[-1].get('score', 0)
 
 def add_high_score(name: str, score: int, scores: list[dict]) -> list[dict]:

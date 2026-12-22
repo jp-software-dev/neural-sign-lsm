@@ -101,6 +101,8 @@ Los efectos de sonido son opcionales y se cargan desde `assets/sounds/` (`tick.w
 | `3` | Mejores puntajes (`B` para borrar, `S` para confirmar) |
 | `P` | Pausar o reanudar la partida |
 | `4` / `Esc` | Salir (desde el Modo Libre o durante la partida) |
+| `Esc` | Volver al menú (en la selección de dificultad, la cuenta atrás o la pausa) |
+| `Enter` / `Esc` | Guardar u omitir el nombre al lograr un récord |
 
 Para repetir una letra en el Modo Libre (por ejemplo, "LL"), baja la mano un momento entre las dos señas. En el Modo Juego, las letras dobles (como la "RR" de *PERRO*) se aceptan al volver a sostener la seña.
 
