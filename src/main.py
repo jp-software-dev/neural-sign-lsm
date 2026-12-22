@@ -16,7 +16,7 @@ from src.config.settings import (
     AI_MODEL_PATH, LABELS_JSON_PATH, SCALER_PATH,
     LSTM_MODEL_PATH, LSTM_LABELS_JSON_PATH, LSTM_SCALER_PATH, USE_LSTM_MODEL,
     SEQUENCE_LENGTH, AI_CONFIDENCE_THRESHOLD, STABLE_FRAMES_REQUIRED,
-    COLOR_SUCCESS, COLOR_DANGER, COLOR_INFO, FPS_LIMIT,
+    COLOR_SUCCESS, COLOR_DANGER, COLOR_INFO, FPS_LIMIT, CAMERA_WIDTH, CAMERA_HEIGHT,
 )
 from src.ai_engine.hand_tracking import HandTracker # type: ignore
 from src.ai_engine.features import normalize_landmarks
@@ -28,6 +28,7 @@ HUD_BG_COLOR = (20, 20, 20)
 STREAK_COLOR = (0, 255, 255)
 WORD_COLOR = (255, 255, 255)
 PROGRESS_COLOR = (180, 255, 180)
+FEEDBACK_SECONDS = 1.2  # Tiempo que permanece visible el resultado de cada seña en el juego
 
 def to_screen_text(text):
     # Las fuentes de OpenCV solo dibujan ASCII: quita signos de apertura y acentos.
@@ -80,7 +81,7 @@ def draw_hud(frame, status_text, color, game, debug_info=None):
         cv2.rectangle(frame, (0, h - 8), (bar_w, h), bar_color, -1)
     
     if game and game.game_active:
-        hint = "Presiona 'P' para pausar"
+        hint = "P: Pausa | 1: Modo Libre | Esc: Salir"
     else:
         hint = "1: Libre | 2: Juego | 3: Puntuaciones | 4: Salir"
     cv2.putText(frame, hint, (15, h - 16), FONT, 0.55, (200, 200, 200), 1, cv2.LINE_AA)
@@ -201,6 +202,10 @@ def draw_name_input_screen(frame, current_name):
     cursor = "_" if int(time.time() * 2) % 2 == 0 else " "
     cv2.putText(frame, f"{current_name}{cursor}", (x_start + 50, y_start + 200), FONT, 1, WORD_COLOR, 2, cv2.LINE_AA)
 
+    hint = "Enter: guardar | Esc: omitir"
+    hint_size = cv2.getTextSize(hint, FONT, 0.6, 1)[0]
+    cv2.putText(frame, hint, (x_start + (x_end - x_start - hint_size[0]) // 2, y_end - 25), FONT, 0.6, (200, 200, 200), 1, cv2.LINE_AA)
+
 def draw_delete_confirmation_screen(frame):
     # Dibuja la pantalla de confirmación para borrar puntajes.
     h, w = frame.shape[:2]
@@ -259,7 +264,7 @@ def draw_pause_screen(frame):
     text_y = (h + text_size[1]) // 2
     cv2.putText(frame, text, (text_x, text_y), FONT, font_scale, (255, 255, 255), thickness, cv2.LINE_AA)
 
-    hint = "Presiona 'P' para reanudar"
+    hint = "P: Reanudar | Esc: Menu principal"
     hint_size = cv2.getTextSize(hint, FONT, 0.8, 2)[0]
     hint_x = (w - hint_size[0]) // 2
     cv2.putText(frame, hint, (hint_x, text_y + 80), FONT, 0.8, (200, 200, 200), 2, cv2.LINE_AA)
@@ -361,9 +366,12 @@ def main():
         print("[ERROR] No se pudo abrir la cámara. Revisa que esté conectada y que otra aplicación no la esté usando.")
         cap.release()
         return
+    # Misma resolución que en la captura de datos: otra proporción deforma las coordenadas
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, CAMERA_WIDTH)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, CAMERA_HEIGHT)
     window_name = "NeuralSign-LSM - Traductor de Lengua de Senas Mexicana"
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
-    cv2.resizeWindow(window_name, 1024, 768)
+    cv2.resizeWindow(window_name, 1024, 576)
 
     app_state = "menu" # "menu", "selecting_difficulty", "countdown", "in_game", "paused", "entering_name", "summary", "viewing_scores", "confirm_delete"
     countdown_start_time = 0.0
@@ -377,6 +385,8 @@ def main():
     final_score = 0
     status_text = "Iniciando..."
     color = COLOR_INFO
+    feedback_text, feedback_color, feedback_until = "", COLOR_INFO, 0.0
+    window_shown = False
 
     voice.speak("Sistema iniciado. Presiona 1 para Modo Libre, 2 para Modo Juego, 3 para ver Puntuaciones, o 4 para Salir.")
     time.sleep(2)
@@ -397,6 +407,9 @@ def main():
         wait_time = max(1, int((frame_interval - elapsed_time) * 1000))
         key = cv2.waitKey(wait_time) & 0xFF
         last_tick = time.time()
+        # Cerrar la ventana con la X también termina la aplicación
+        if window_shown and cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
+            break
         # Las teclas de letra se aceptan en mayúscula o minúscula
         if ord('A') <= key <= ord('Z'):
             key = key + 32
@@ -425,7 +438,11 @@ def main():
             elapsed = time.time() - countdown_start_time
             countdown_text = ""
 
-            if elapsed < 1:
+            if key == 27:
+                app_state = "menu"
+                game = None
+                voice.speak("Seleccion cancelada.")
+            elif elapsed < 1:
                 countdown_text = "3"
                 if countdown_stage == 0:
                     sound_manager.play("tick")
@@ -448,6 +465,7 @@ def main():
             else:
                 app_state = "in_game"
                 target = game.start_game()
+                feedback_until = 0.0
                 last_prediction, stable_frames, candidate_letter = reset_prediction_state(tracker, is_lstm, sequence_buffer)
                 if game.MODE == GameMode.GAME:
                     voice.speak(f"Tu primera letra es {target}")
@@ -458,7 +476,9 @@ def main():
         elif app_state == "entering_name":
             draw_name_input_screen(frame, current_name)
             if key != 255:
-                if key == 8:
+                if key == 27:
+                    app_state = "summary"
+                elif key == 8:
                     current_name = current_name[:-1]
                 elif key == 13:
                     if current_name:
@@ -503,6 +523,11 @@ def main():
                 app_state = "in_game"
                 if game: game.resume()
                 voice.speak("Juego reanudado.")
+            elif key == 27:
+                app_state = "menu"
+                game = None
+                last_prediction, stable_frames, candidate_letter = reset_prediction_state(tracker, is_lstm, sequence_buffer)
+                voice.speak("Menu principal.")
         
         elif app_state in ["menu", "in_game"]:
             tracker.process_frame_async(frame, timestamp_ms)
@@ -532,6 +557,9 @@ def main():
                             stable_frames, candidate_letter = 0, ""
                             is_correct, game_msg = game.check_prediction(confirmed)
                             status_text = game_msg
+                            feedback_text = game_msg
+                            feedback_color = COLOR_SUCCESS if is_correct else COLOR_DANGER
+                            feedback_until = time.time() + FEEDBACK_SECONDS
                             if is_correct:
                                 sound_manager.play("correct")
                                 if "¡Palabra!" in game_msg:
@@ -577,6 +605,9 @@ def main():
 
                     voice.speak(msg)
 
+            if app_state == "in_game" and time.time() < feedback_until:
+                status_text, color = feedback_text, feedback_color
+
             draw_hud(frame, status_text, color, game, debug_info)
 
             if key != 255:
@@ -598,9 +629,13 @@ def main():
                     voice.speak("Selecciona la dificultad para el modo de juego.")
                 elif key == ord('3'):
                     app_state = "viewing_scores"
+                    # Abandona la partida en curso para no dejarla colgada en el menú
+                    game = None
+                    last_prediction, stable_frames, candidate_letter = reset_prediction_state(tracker, is_lstm, sequence_buffer)
                     voice.speak("Mostrando mejores puntajes.")
 
         cv2.imshow(window_name, frame)
+        window_shown = True
 
     cap.release()
     cv2.destroyAllWindows()
