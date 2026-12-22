@@ -6,150 +6,150 @@
 ![Git](https://img.shields.io/badge/git-%23F05033.svg?style=for-the-badge&logo=git&logoColor=white)
 ![GitHub](https://img.shields.io/badge/github-%23121011.svg?style=for-the-badge&logo=github&logoColor=white)
 
-Motor de visión por computadora y aprendizaje profundo desarrollado en Python. Sigue en tiempo real las 21 articulaciones de la mano para traducir el alfabeto de la Lengua de Señas Mexicana (LSM) a texto y voz. El modelo se entrenó con un conjunto de datos propio de **41,753 muestras** capturadas con cámara web (entre 1,378 y 2,331 por letra), y la aplicación ofrece un Modo Libre de traducción en tiempo real y un Modo Juego para practicar.
+A computer vision and deep learning engine built in Python. It tracks the 21 hand joints in real time to translate the Mexican Sign Language (LSM) alphabet into text and speech. The model was trained on a custom dataset of **41,753 samples** captured with a webcam (between 1,378 and 2,331 per letter), and the app offers a Free Mode for real-time translation and a Game Mode for practice.
 
-Es una **aplicación de escritorio**: necesita una cámara web y se ejecuta en tu computadora, no en el navegador.
+It is a **desktop application**: it needs a webcam and runs on your computer, not in the browser. The on-screen interface and voice are in Spanish.
 
-## ✨ Características
+## ✨ Features
 
-* **Modelo de aprendizaje profundo:** una red neuronal densa (TensorFlow/Keras) clasifica el **alfabeto de la A a la Z** a partir de los puntos de la mano que detecta MediaPipe, con **99.37 % de precisión de validación en sesiones de grabación apartadas del entrenamiento**.
-* **Independiente de la posición y el tamaño:** los puntos se normalizan respecto a la muñeca y la envergadura de la mano, así que la seña se reconoce en cualquier parte del encuadre y a distintas distancias de la cámara.
-* **Modo Libre (traducción en tiempo real):** suavizado adaptativo (EMA dinámico) y control de estabilidad: una seña se confirma solo si se sostiene varios fotogramas seguidos por encima de un umbral de confianza.
-* **Modo Juego:** juego de deletreo con tres niveles de dificultad y uno aleatorio, multiplicadores por racha, tiempo extra por palabra, pausa y tabla con los 3 mejores puntajes.
-* **Asistente de voz:** texto a voz sin conexión (pyttsx3) en un hilo aparte, para que la voz no detenga el video.
-* **Arquitectura modular:** el motor de IA está separado de la interfaz y los errores se registran en un archivo de log.
+* **Deep learning model:** a dense neural network (TensorFlow/Keras) classifies the **A–Z alphabet** from the hand landmarks detected by MediaPipe, with **99.37% validation accuracy on recording sessions held out from training**.
+* **Position and size independent:** landmarks are normalized against the wrist and the hand span, so a sign is recognized anywhere in the frame and at different distances from the camera.
+* **Free Mode (real-time translation):** adaptive smoothing (dynamic EMA) and stability control: a sign is confirmed only when it is held for several consecutive frames above a confidence threshold.
+* **Game Mode:** a spelling game with three difficulty levels plus a random one, streak multipliers, extra time per word, pause and a top-3 high score table.
+* **Voice assistant:** offline text to speech (pyttsx3) on a separate thread, so speaking never stalls the video.
+* **Modular architecture:** the AI engine is separated from the interface, and errors are written to a log file.
 
-## 🔬 Cómo funciona
+## 🔬 How it works
 
 ```
-Fotograma de la cámara ─► MediaPipe Hand Landmarker ─► 21 articulaciones (x, y, z)
-            ─► Normalización (origen en la muñeca + escala de la mano)
-            ─► Red neuronal densa ─► Letra + confianza
-            ─► Control de estabilidad (varios fotogramas) ─► Texto en pantalla + voz
+Camera frame ─► MediaPipe Hand Landmarker ─► 21 joints (x, y, z)
+             ─► Normalization (wrist origin + hand scale)
+             ─► Dense neural network ─► Letter + confidence
+             ─► Stability control (several frames) ─► On-screen text + speech
 ```
 
-1. **Seguimiento:** MediaPipe detecta la mano y devuelve 21 puntos por fotograma, que se suavizan con un filtro EMA adaptativo para reducir el temblor.
-2. **Preparación de características:** las 63 coordenadas se trasladan para que la muñeca sea el origen y se dividen entre la envergadura de la mano. Así el modelo aprende la *forma* de la seña, no su posición ni su tamaño en pantalla. El entrenamiento y la inferencia usan la misma función (`src/ai_engine/features.py`).
-3. **Clasificación:** una red densa (capas de 256 → 128 → 64 neuronas con normalización por lotes, Dropout y regularización L2, y salida softmax de 26 clases) predice la letra.
-4. **Confirmación:** la letra se acepta solo si se mantiene con más de **85 % de confianza durante 5 fotogramas seguidos** (`AI_CONFIDENCE_THRESHOLD` y `STABLE_FRAMES_REQUIRED` en `src/config/settings.py`); entonces se muestra y se pronuncia.
+1. **Tracking:** MediaPipe detects the hand and returns 21 points per frame, smoothed with an adaptive EMA filter to reduce jitter.
+2. **Feature preparation:** the 63 coordinates are shifted so the wrist is the origin and divided by the hand span. The model therefore learns the *shape* of the sign, not its position or size on screen. Training and inference share the same function (`src/ai_engine/features.py`).
+3. **Classification:** a dense network (256 → 128 → 64 neurons with batch normalization, Dropout and L2 regularization, and a 26-class softmax output) predicts the letter.
+4. **Confirmation:** a letter is accepted only if it stays above **85% confidence for 5 consecutive frames** (`AI_CONFIDENCE_THRESHOLD` and `STABLE_FRAMES_REQUIRED` in `src/config/settings.py`); it is then shown and spoken.
 
-## 📊 Rendimiento del modelo
+## 📊 Model performance
 
-El modelo se valida con la **última sesión de grabación de cada letra**, apartada del entrenamiento.
+The model is validated on the **last recording session of each letter**, held out from training.
 
-| Métrica | Valor |
+| Metric | Value |
 | --- | --- |
-| Muestras de validación | 12,384 (sesiones apartadas) |
-| Precisión de validación | **99.37 %** |
-| F1 macro | 0.99 |
-| Clases | 26 (A–Z) |
+| Validation samples | 12,384 (held-out sessions) |
+| Validation accuracy | **99.37%** |
+| Macro F1 | 0.99 |
+| Classes | 26 (A–Z) |
 
-La mayoría de las letras se acerca al 100 %. La mayor parte de los errores se da entre señas parecidas, principalmente **J → I**, **K → N** y **V → K**. El reporte por letra y la matriz de confusión están en [`models/training_report_static.txt`](models/training_report_static.txt).
+Most letters are close to 100%. Most errors happen between similar signs, mainly **J → I**, **K → N** and **V → K**. The per-letter report and the confusion matrix are in [`models/training_report_static.txt`](models/training_report_static.txt).
 
-Cómo interpretar estas cifras:
+How to read these figures:
 
-* Las mismas muestras de validación sirven para elegir en qué época detener el entrenamiento, por lo que la cifra es algo optimista.
-* Después de validar, el modelo que se distribuye se reentrena con todos los datos durante ese número de épocas.
-* El conjunto de datos no registra quién hizo cada captura, así que la cifra no indica cómo funciona con otras personas, cámaras o iluminación.
+* The same validation samples are used to choose the epoch at which training stops, so the figure is somewhat optimistic.
+* After validation, the shipped model is retrained on all the data for that number of epochs.
+* The dataset does not record who made each capture, so the figure says nothing about how it performs with other people, cameras or lighting.
 
-## ⚠️ Limitaciones
+## ⚠️ Limitations
 
-* Cada letra se reconoce como una **postura fija**. En las letras que en LSM llevan movimiento (como J o Z), el modelo estático no evalúa la trayectoria.
-* La letra **Ñ** todavía no está incluida; las palabras que la contienen no aparecen en el juego.
-* Reconoce una sola mano a la vez.
+* Each letter is recognized as a **static pose**. For letters that involve movement in LSM (such as J or Z), the static model does not evaluate the trajectory.
+* The letter **Ñ** is not included yet; words that contain it do not appear in the game.
+* Only one hand is recognized at a time.
 
-## 🛠 Tecnologías
+## 🛠 Tech stack
 
-* **Lenguaje:** Python 3.12
-* **Visión por computadora:** OpenCV, MediaPipe (Hand Landmarker)
-* **Aprendizaje automático:** TensorFlow / Keras, scikit-learn, NumPy, Pandas
-* **Accesibilidad y audio:** pyttsx3 (texto a voz), pygame (efectos de sonido, opcional)
+* **Language:** Python 3.12
+* **Computer vision:** OpenCV, MediaPipe (Hand Landmarker)
+* **Machine learning:** TensorFlow / Keras, scikit-learn, NumPy, Pandas
+* **Accessibility and audio:** pyttsx3 (text to speech), pygame (sound effects, optional)
 
-## 🚀 Instalación
+## 🚀 Installation
 
-1. Clona el repositorio:
+1. Clone the repository:
    ```bash
    git clone https://github.com/jp-software-dev/neural-sign-lsm.git
    cd neural-sign-lsm
    ```
-2. Crea un entorno virtual:
+2. Create a virtual environment:
    ```bash
    python -m venv .venv
    ```
-3. Actívalo según tu sistema:
+3. Activate it for your system:
    ```bash
    .venv\Scripts\activate        # Windows
    source .venv/bin/activate     # macOS / Linux
    ```
-4. Instala las dependencias:
+4. Install the dependencies:
    ```bash
    pip install -r requirements.txt
    ```
-5. Ejecuta la aplicación (el modelo entrenado viene en `models/`):
+5. Run the app (the trained model is included in `models/`):
    ```bash
    python src/main.py
    ```
 
-Los efectos de sonido son opcionales y se cargan desde `assets/sounds/` (`tick.wav`, `finish.wav`, `correct.wav`, `incorrect.wav`); sin ellos la aplicación funciona en silencio.
+Sound effects are optional and are loaded from `assets/sounds/` (`tick.wav`, `finish.wav`, `correct.wav`, `incorrect.wav`); without them the app runs silently.
 
-## 🎮 Controles
+## 🎮 Controls
 
-| Tecla | Acción |
+| Key | Action |
 | --- | --- |
-| `1` | Modo Libre (traducción en tiempo real) |
-| `2` | Modo Juego → elige dificultad: `1` Fácil, `2` Medio, `3` Difícil, `4` Aleatorio, `5` Volver |
-| `3` | Mejores puntajes (`B` para borrar, `S` para confirmar) |
-| `P` | Pausar o reanudar la partida |
-| `4` / `Esc` | Salir (desde el Modo Libre o durante la partida) |
-| `Esc` | Volver al menú (en la selección de dificultad, la cuenta atrás o la pausa) |
-| `Enter` / `Esc` | Guardar u omitir el nombre al lograr un récord |
+| `1` | Free Mode (real-time translation) |
+| `2` | Game Mode → choose a difficulty: `1` Easy, `2` Medium, `3` Hard, `4` Random, `5` Back |
+| `3` | High scores (`B` to delete, `S` to confirm) |
+| `P` | Pause or resume the game |
+| `4` / `Esc` | Quit (from Free Mode or during a game) |
+| `Esc` | Back to the menu (difficulty selection, countdown or pause) |
+| `Enter` / `Esc` | Save or skip your name after a new high score |
 
-Para repetir una letra en el Modo Libre (por ejemplo, "LL"), baja la mano un momento entre las dos señas. En el Modo Juego, las letras dobles (como la "RR" de *PERRO*) se aceptan al volver a sostener la seña.
+To repeat a letter in Free Mode (for example, "LL"), lower your hand for a moment between the two signs. In Game Mode, double letters (such as the "RR" in *PERRO*) are accepted when you hold the sign again.
 
-## 🧠 Entrena tu propio modelo
+## 🧠 Train your own model
 
-El conjunto de datos **no se incluye en el repositorio**: primero tienes que capturar el tuyo.
+The dataset is **not included in the repository**: you have to capture your own first.
 
-1. **Captura datos** (desde la raíz del proyecto):
+1. **Capture data** (from the project root):
    ```bash
    python -m src.ai_engine.data_gather
    ```
-   Escribe una letra en minúscula (`a`–`z`) para elegir la seña y después usa las acciones en **mayúscula**: `C` guarda una muestra, `V` guarda una ráfaga de 500, `B` graba una secuencia de movimiento de 30 fotogramas y `Q` (o `Esc`) sale. Las muestras se agregan a `data/processed/landmarks.csv`. Si hay imágenes de referencia en `data/reference_images/` (`A.png`, `B.png`, …), se muestran en pantalla.
+   Type a lowercase letter (`a`–`z`) to choose the sign, then use the **uppercase** actions: `C` saves one sample, `V` saves a burst of 500, `B` records a 30-frame movement sequence and `Q` (or `Esc`) quits. Samples are appended to `data/processed/landmarks.csv`. If there are reference images in `data/reference_images/` (`A.png`, `B.png`, …), they are shown on screen.
 
-2. **Entrena:**
+2. **Train:**
    ```bash
    python -m src.ai_engine.trainer --mode static
    ```
-   El entrenador valida con la **última sesión de grabación de cada letra**, escribe el reporte en `models/training_report_static.txt` y luego reentrena con todos los datos durante el mejor número de épocas. Con `--no-final-fit` se guarda el modelo validado sin reentrenar.
+   The trainer validates on the **last recording session of each letter**, writes the report to `models/training_report_static.txt` and then retrains on all the data for the best number of epochs. With `--no-final-fit` the validated model is saved without retraining.
 
-Hay un modelo de secuencias experimental con `--mode lstm`. Se guarda aparte como `models/lsm_model_lstm.h5` y se activa con `USE_LSTM_MODEL = True` en `src/config/settings.py`.
+There is an experimental sequence model with `--mode lstm`. It is saved separately as `models/lsm_model_lstm.h5` and enabled with `USE_LSTM_MODEL = True` in `src/config/settings.py`.
 
-## 📂 Estructura del proyecto
+## 📂 Project structure
 
 ```
 NeuralSign-LSM/
-├── hand_landmarker.task      # Modelo de puntos de la mano de MediaPipe
-├── requirements.txt          # Dependencias
-├── models/                   # Modelo entrenado, etiquetas, escalador y reporte
-├── data/processed/           # landmarks.csv (datos de entrenamiento, no versionados)
+├── hand_landmarker.task      # MediaPipe hand landmark model
+├── requirements.txt          # Dependencies
+├── models/                   # Trained model, labels, scaler and report
+├── data/processed/           # landmarks.csv (training data, not versioned)
 └── src/
-    ├── main.py               # Bucle principal, máquina de estados e interfaz
-    ├── config/settings.py    # Rutas e hiperparámetros
+    ├── main.py               # Main loop, state machine and interface
+    ├── config/settings.py    # Paths and hyperparameters
     ├── ai_engine/
-    │   ├── hand_tracking.py  # Seguimiento con MediaPipe y suavizado adaptativo
-    │   ├── features.py       # Normalización compartida por entrenamiento e inferencia
-    │   ├── data_gather.py    # Herramienta de captura de datos
-    │   └── trainer.py        # Entrenamiento, validación y reportes
-    ├── modules/              # Lógica del juego, palabras, voz, sonidos y puntajes
-    └── utils/logger.py       # Registro de errores (logs/app_errors.log)
+    │   ├── hand_tracking.py  # MediaPipe tracking and adaptive smoothing
+    │   ├── features.py       # Normalization shared by training and inference
+    │   ├── data_gather.py    # Data capture tool
+    │   └── trainer.py        # Training, validation and reports
+    ├── modules/              # Game logic, words, voice, sounds and scores
+    └── utils/logger.py       # Error logging (logs/app_errors.log)
 ```
 
-## 🗺 Próximos pasos
+## 🗺 Roadmap
 
-* Reconocimiento de palabras completas y frases.
-* Reconocimiento de las letras con movimiento (J, K, Ñ, Q, X, Z) con el modelo LSTM.
-* Incorporar la letra Ñ.
+* Recognition of whole words and phrases.
+* Recognition of letters with movement (J, K, Ñ, Q, X, Z) with the LSTM model.
+* Adding the letter Ñ.
 
-## 👤 Autor
+## 👤 Author
 
 Juan Pablo Mercado Arizmendi
